@@ -1,0 +1,9 @@
+anthropic
+httpx
+pyyaml
+python-dotenv
+av
+pillow
+imageio-ffmpeg
+numpy
+pytest

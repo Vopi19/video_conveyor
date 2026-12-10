@@ -1,0 +1,34 @@
+# Налаштування заводу. Ключі API — тільки в .env (див. .env.example), ніколи тут.
+
+video:
+  width: 1080
+  height: 1920
+  fps: 30
+  exports: ["9x16", "1x1", "4x5"]   # 9x16 — майстер; інші робляться з нього з розмитим фоном
+
+writer:
+  default: template        # template ($0, офлайн) | claude-api | claude-cli
+  model: claude-opus-5-5
+
+voice:
+  provider: elevenlabs
+  voice_id: ""              # id голосу з бібліотеки ElevenLabs
+  model_id: eleven_multilingual_v2
+
+heygen:
+  engine: avatar_iii        # avatar_iii | avatar_iv | avatar_v
+  resolution: 1080p
+  avatars:                  # ключ → avatar_id у твоєму акаунті HeyGen
+    default: ""
+
+# Ціни для кошторису (USD). Перевір актуальні на сайтах сервісів перед першим платним запуском.
+prices:
+  elevenlabs_per_1k_chars: 0.30
+  heygen_per_sec:
+    avatar_iii: 0.0167
+    avatar_iv: 0.0667
+    avatar_v: 0.0667
+  claude_api_per_run: 0.05  # один виклик на весь набір сценаріїв
+
+budget:
+  max_usd_per_run: 10.0     # платний запуск зупиниться до виклику, який перевищить кап

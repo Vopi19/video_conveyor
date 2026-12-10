@@ -1,0 +1,56 @@
+# Бібліотека хуків. Хук — перші 1–3 секунди ролика: вони вирішують, чи догляне людина далі.
+# Плейсхолдери беруться з брифу товару (products/*.yaml):
+#   {product} {category} {price} {currency} {pain} {pain_short} {benefit} {benefit_short}
+#   {audience} {reviews} {rating} {days}
+# Хук має вкладатися в 3 секунди (≈ 7 слів) — лінтер перевіряє вже підставлений текст.
+# type — механіка хука; матриця варіантів намагається не повторювати type, доки є невикористані.
+
+- id: pain_question
+  type: problem
+  text: "{pain}?"
+  note: Питання про біль. Людина впізнає себе і зупиняється.
+
+- id: stop_buying
+  type: pattern_interrupt
+  text: "Стоп. Перш ніж купити {category}"
+  note: Перерив патерну, звертання напряму.
+
+- id: pov
+  type: pov
+  text: "POV: {benefit_short}"
+  note: Формат TikTok, працює з UGC-подачею.
+
+- id: price_anchor
+  type: offer
+  text: "Усього {price} {currency}. Ось що всередині"
+  note: Ціна в лоб. Для імпульсних товарів і маркетплейсів.
+
+- id: before_after
+  type: transformation
+  text: "{days} днів тесту: що змінилось?"
+  note: Обіцянка трансформації, потрібен доказ у ролику.
+
+- id: mistakes
+  type: education
+  text: "Чому {pain_short}? 3 причини"
+  note: Навчальний формат, довше утримує увагу.
+
+- id: social_proof
+  type: social_proof
+  text: "{reviews} відгуків. Перевіряю, чи не брешуть"
+  note: Скепсис + соціальний доказ.
+
+- id: unboxing
+  type: unboxing
+  text: "Розпаковую те, про що всі питали"
+  note: Розпаковка. Найкраще з реальним UGC або AI-відео товару.
+
+- id: secret
+  type: curiosity
+  text: "Продавці про це мовчать"
+  note: Цікавість / прихована інформація.
+
+- id: audience_callout
+  type: callout
+  text: "{audience}? Дивись"
+  note: Звертання до сегменту. Добре для вузьких аудиторій.

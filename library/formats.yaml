@@ -1,0 +1,43 @@
+# Формати креативів: послідовність бітів.
+# kind:
+#   avatar  — в кадрі ведучий (AI-аватар HeyGen або відео креатора)
+#   product — товар: оживлене фото (Ken Burns) або готовий кліп із products/<товар>/clips/
+# role — що біт робить у сценарії; за role шаблонний сценарист і LLM пишуть текст.
+# Кінцева картка з CTA додається завжди, окремо від бітів.
+
+problem_solution:
+  title: Проблема → рішення
+  beats:
+    - {role: hook, kind: avatar}
+    - {role: problem, kind: avatar}
+    - {role: reveal, kind: product}
+    - {role: benefit, kind: product}
+    - {role: proof, kind: avatar}
+    - {role: cta, kind: avatar}
+
+ugc_testimonial:
+  title: UGC-відгук
+  beats:
+    - {role: hook, kind: avatar}
+    - {role: story, kind: avatar}
+    - {role: demo, kind: product}
+    - {role: result, kind: avatar}
+    - {role: cta, kind: avatar}
+
+feature_demo:
+  title: Демо функцій
+  beats:
+    - {role: hook, kind: product}
+    - {role: feature, kind: product}
+    - {role: feature, kind: product}
+    - {role: offer, kind: avatar}
+    - {role: cta, kind: avatar}
+
+objection_killer:
+  title: Зняття заперечень
+  beats:
+    - {role: hook, kind: avatar}
+    - {role: objection, kind: avatar}
+    - {role: answer, kind: product}
+    - {role: proof, kind: product}
+    - {role: cta, kind: avatar}

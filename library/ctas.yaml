@@ -1,0 +1,13 @@
+# Заклики до дії. Короткі: кінцева картка — 2 секунди.
+- id: link
+  text: "Посилання під відео"
+  card: "Замовити →"
+- id: today_price
+  text: "Встигни за {price} {currency} — ціна діє до кінця тижня"
+  card: "{price} {currency}"
+- id: free_delivery
+  text: "Замовляй сьогодні — доставка Новою поштою"
+  card: "Доставка НП"
+- id: marketplace
+  text: "Шукай {product} на маркетплейсі"
+  card: "Шукай на маркетплейсі"
