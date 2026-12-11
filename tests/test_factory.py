@@ -77,6 +77,13 @@ def test_caption_chunks_are_short_and_break_at_sentences():
     assert all(len(c) <= 3 for c in chunks)
 
 
+def test_caption_chunk_never_ends_on_a_hanging_preposition():
+    words = [{"text": t, "start": i, "end": i + 0.5} for i, t in enumerate("Ночка проснулась в чужом лесу. И вдруг из дупла".split())]
+    lines = [" ".join(w["text"] for w in c) for c in render.chunk_words(words)]
+    assert not any(line.split()[-1] in ("в", "из") for line in lines), lines
+    assert " ".join(lines) == "Ночка проснулась в чужом лесу. И вдруг из дупла"
+
+
 def test_budget_guard_stops_before_overspend(tmp_path):
     cfg = load_config()
     cfg["budget"]["max_usd_per_run"] = 1.0
@@ -187,6 +194,9 @@ def test_storyboard_end_to_end(tmp_path):
         assert r["qa"]["ok"], [c for c in r["qa"]["checks"] if not c["ok"]]
         assert 13.0 <= r["duration"] <= 17.0
         assert [s["kind"] for s in r["shots"]] == ["host_pixel", "screen", "screen", "host_pixel", "screen"]
+        from factory import sheets
+        frames = sheets.run_frames(run_dir)                 # what the QA agent looks at
+        assert frames.exists() and frames.stat().st_size > 50_000
     finally:
         shutil.rmtree(run_dir, ignore_errors=True)
 
@@ -258,3 +268,27 @@ def test_new_prod_toolchain_end_to_end(tmp_path):
     day = project.approve(pdir)
     assert load_yaml(pdir / "theme.yaml")["approved"] == day
     assert project.approve(pdir) == day and (pdir / "theme.yaml").read_text(encoding="utf-8").count("approved:") == 1
+
+
+def test_storyboard_sheet_and_cli_lint(tmp_path):
+    from factory import sheets
+    from factory.__main__ import main
+    sb = ROOT / "examples" / "ai-dev-course" / "storyboards" / "ai-dev-course.yaml"
+    assert main(["lint", str(sb)]) == 0
+    out = sheets.storyboard_sheet(sb, tmp_path / "sheet.png")
+    from PIL import Image
+    assert Image.open(out).size[0] > 1000, "five scenes tiled four per row"
+
+
+def test_agents_are_cheap_and_the_sceptic_only_reads():
+    import yaml
+    agents = {}
+    for f in (ROOT / ".claude" / "agents").glob("*.md"):
+        head = f.read_text(encoding="utf-8").split("---")[1]
+        agents[f.stem] = yaml.safe_load(head)
+    assert set(agents) >= {"planner", "storyboarder", "sceptic", "reviewer", "dev", "qa"}
+    assert all(a["model"] in ("sonnet", "haiku") for a in agents.values()), "agents run cheaper than the main chat"
+    for read_only in ("sceptic", "reviewer"):
+        assert not {"Write", "Edit", "Bash"} & {t.strip() for t in agents[read_only]["tools"].split(",")}
+    video = (ROOT / ".claude" / "commands" / "video.md").read_text(encoding="utf-8")
+    assert all(f"`{name}`" in video for name in agents), "the orchestrator knows every agent"

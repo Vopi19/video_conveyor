@@ -8,11 +8,7 @@ is now the chat of ONE new project** — a new kind of video or a new style. Eve
 lives in `projects/<slug>/` (gitignored: the repo is the tool, the projects are the user's).
 
 Talk to the user in their language (they usually write Russian; video content is Ukrainian unless
-they say otherwise). Keep messages short. Run commands with the project's venv:
-`.venv\Scripts\python -m factory ...` (Windows), `.venv/bin/python -m factory ...` (Linux/macOS), or —
-inside WSL on a Windows checkout, where `.venv` was built for Windows — `./.venv/Scripts/python.exe -m
-factory ...` (WSL runs Windows programs; use relative paths, since the Windows program cannot read
-`/mnt/...` paths). Check which one exists before the first command.
+they say otherwise). Keep messages short. How to run the CLI (Windows / Linux / WSL): `CLAUDE.md`.
 
 Before starting, read: `docs/flow.md` (rule 0.1 — style approval), `docs/storyboard.md`, and the
 finished demo project `examples/ai-dev-course/` (`project.yaml`, `theme.yaml`) as the reference of
@@ -76,9 +72,8 @@ Only when the user explicitly approves the style:
 ```
 python -m factory approve <slug>
 ```
-Then summarise the project in 3–5 lines and tell the user the next step: making a video from a
-brief in this same chat (`/video` once it exists; until then you write the storyboard yourself in
-`projects/<slug>/storyboards/` and run `python -m factory make <that file>`).
+Then summarise the project in 3–5 lines and tell the user the next step: in this same chat,
+`/video <brief>` makes a video of this project (planner → storyboarder → sceptic → reviewer → dev → QA).
 
 ## Rules
 

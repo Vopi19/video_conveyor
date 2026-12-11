@@ -51,7 +51,7 @@ def to_variant(sb: dict) -> dict:
     beats = [{"role": f"scene{i + 1}", "kind": KINDS[sc["kind"]], "text": sc["text"].strip(),
               **({"visual": sc["visual"]} if sc.get("visual") else {}),
               # a cloned voice can slow a line down (a weighty hook) or hold a pause after it
-              **{k: sc[k] for k in ("voice_speed", "pause_after") if k in sc}}
+              **{k: sc[k] for k in ("voice_speed", "pause_after", "voice_group", "voice_pause_before", "voice_trim") if k in sc}}
              for i, sc in enumerate(sb["scenes"])]
     return {"id": "v01", "hook_id": "storyboard", "hook_type": sb.get("hook_type", "storyboard"),
             "format": sb.get("format", "storyboard"), "beats": beats, "avatar": sb.get("hero", "default"),

@@ -95,6 +95,15 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("copy-scene", help="copy a shared scene/include into a project to restyle it")
     p.add_argument("project")
     p.add_argument("name", help="template name (host_pixel) or include file (_world.js)")
+    p = sub.add_parser("lint", help="check a storyboard without rendering (hook, numbers vs facts, phrases)")
+    p.add_argument("storyboard")
+    p = sub.add_parser("sheet", help="one still per storyboard scene in one image (storyboard review)")
+    p.add_argument("storyboard")
+    p.add_argument("--at", type=float, default=0.7, help="where in each scene, 0..1 (a scene's sheet_t wins)")
+    p.add_argument("-o", "--out")
+    p = sub.add_parser("frames", help="frames of a finished video per scene with its line (QA)")
+    p.add_argument("run_dir")
+    p.add_argument("--variant", default="v01")
     p = sub.add_parser("approve", help="mark a project's style as approved")
     p.add_argument("project")
     p = sub.add_parser("brief")
@@ -131,6 +140,23 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if a.cmd == "approve":
         print(f"style approved: {project.approve(project.find(a.project))}")
+        return 0
+    if a.cmd == "lint":
+        sb = storyboard.load(a.storyboard)
+        res = storyboard.lint(storyboard.to_variant(sb), sb)
+        words = sum(len(sc["text"].split()) for sc in sb["scenes"])
+        print(f"scenes: {len(sb['scenes'])}, words: {words} (~{words / 2:.0f}s of voice)")
+        for issue in res["issues"]:
+            print(f"  ✗ {issue}")
+        print("lint: ok" if res["ok"] else "lint: FAILED")
+        return 0 if res["ok"] else 1
+    if a.cmd == "sheet":
+        from . import sheets
+        print(f"sheet: {sheets.storyboard_sheet(a.storyboard, Path(a.out) if a.out else None, a.at)}")
+        return 0
+    if a.cmd == "frames":
+        from . import sheets
+        print(f"frames: {sheets.run_frames(a.run_dir, a.variant)}")
         return 0
     if a.cmd == "still":
         import json as _json

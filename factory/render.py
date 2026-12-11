@@ -38,6 +38,12 @@ def _esc(text: str) -> str:
     return text.replace("\\", "\\\\").replace("{", "(").replace("}", ")")
 
 
+def _dangling(word: str) -> bool:
+    """A short word that belongs with the next one: в, з, і, на, до, из, и, a, to…"""
+    bare = word.strip(".,!?…—-").lower()
+    return (word[-1:].isalpha() and len(word) <= 2) or bare in {"как", "что", "без", "для", "над", "под", "при", "про", "или"}
+
+
 def chunk_words(words: list[dict], max_words: int = 3, max_chars: int = 18) -> list[list[dict]]:
     """Group words into on-screen captions; a chunk also ends at sentence punctuation."""
     # A token with no letters or digits (a dash) is not a word on screen: glue it to the previous one.
@@ -51,8 +57,17 @@ def chunk_words(words: list[dict], max_words: int = 3, max_chars: int = 18) -> l
     for w in merged:
         cur_len = sum(len(x["text"]) + 1 for x in cur)
         if cur and (len(cur) >= max_words or cur_len + len(w["text"]) > max_chars):
+            # a hanging preposition: take the next word along if the line still fits, else move it down
+            if _dangling(cur[-1]["text"]) and len(cur) < max_words + 1 and cur_len + len(w["text"]) <= max_chars:
+                cur.append(w)
+                if w["text"][-1] in ".!?…":
+                    chunks.append(cur)
+                    cur = []
+                continue
+            # never leave a short preposition/conjunction hanging at the end ("проснулась в")
+            carry = [cur.pop()] if len(cur) > 1 and _dangling(cur[-1]["text"]) else []
             chunks.append(cur)
-            cur = []
+            cur = carry
         cur.append(w)
         if w["text"][-1] in ".!?…":
             chunks.append(cur)

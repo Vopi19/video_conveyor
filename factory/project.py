@@ -5,7 +5,8 @@
       theme.yaml                the project's palette and style (approved: when you sign it off)
       scenes/                   optional: project-only scene templates, override library/scenes
       assets/                   style references, palette images, logos
-      storyboards/              one YAML per video
+      storyboards/              one YAML per video (made by hand)
+      episodes/<id>/            one video made by /video: brief, plan, storyboard, debate, QA
       runs/                     rendered videos, reports
     examples/<slug>/            same layout, tracked in git (the demo project)
 
@@ -23,7 +24,7 @@ from .common import LIBRARY, ROOT, load_yaml  # noqa: F401  (load_yaml re-export
 PROJECTS = ROOT / "projects"
 EXAMPLES = ROOT / "examples"
 MARKER = "project.yaml"
-SUBDIRS = ("scenes", "assets", "storyboards", "runs")
+SUBDIRS = ("scenes", "assets", "storyboards", "episodes", "runs")
 
 
 def for_path(path: Path | str) -> Path | None:

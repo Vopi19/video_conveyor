@@ -126,30 +126,68 @@ def run_job(job_path: Path) -> None:
     import soundfile as sf
     job = json.loads(job_path.read_text(encoding="utf-8"))
     tts = Synth(Path(job["ref"]), job.get("nfe", 64))
-    parts, beats, words, t, sr = [], [], [], 0.0, 24000
+    parts, beats, words, t, sr = [], [None] * len(job["beats"]), [], 0.0, 24000
+    # Units voiced in one TTS pass. By default one beat = one unit. Beats with the same `group`
+    # (neighbours) share a unit, so intonation flows across them; `pause_before` (a word/phrase
+    # of the beat) starts a new unit after an extra pause. Cuts stay on each beat's own words.
+    units = []
     for i, b in enumerate(job["beats"]):
-        speed = job.get("speed", 1.0) * b.get("speed", 1.0)
+        text, pieces = b["text"], []
+        pb = b.get("pause_before")
+        if pb and pb in text:
+            k = text.index(pb)
+            pieces = [text[:k].strip(), text[k:].strip()]
+        else:
+            pieces = [text]
+        for j, piece in enumerate(pieces):
+            if (j == 0 and b.get("group") and units and units[-1]["group"] == b["group"]):
+                units[-1]["text"] += " " + piece
+                units[-1]["parts"].append((i, piece))
+                units[-1]["gap"] = job.get("gap", 0.45) + b.get("pause_after", 0.0)
+            else:
+                units.append({"trim": bool(b.get("trim")), "text": piece, "speed": b.get("speed", 1.0), "group": b.get("group") if j == 0 else None,
+                              "parts": [(i, piece)], "lead": job.get("split_gap", 0.8) if j > 0 else 0.0,
+                              "gap": job.get("gap", 0.45) + b.get("pause_after", 0.0)})
+    for u_i, u in enumerate(units):
+        speed = job.get("speed", 1.0) * u["speed"]
         best = None
         for k in range(job.get("takes", 3)):
-            wav, sr = tts(b["text"], speed, job.get("seed", 7) + k)
-            sc = score(b["text"], asr(wav, sr))
+            wav, sr = tts(u["text"], speed, job.get("seed", 7) + k)
+            sc = score(u["text"], asr(wav, sr))
             if best is None or sc > best[0]:
                 best = (sc, wav)
             if sc >= 0.999:            # a take Whisper hears word for word: no need for more
                 break
         wav = best[1].astype("float32")
+        if u["trim"]:                          # cut the silence the model puts before the first word (keep 0.1 s)
+            loud = np.flatnonzero(np.abs(wav) > 0.01)
+            if len(loud):
+                wav = wav[max(0, int(loud[0]) - int(0.1 * sr)):]
         dur = len(wav) / sr
         stamped = _ASR({"raw": wav, "sampling_rate": sr}, return_timestamps="word",
                        generate_kwargs={"language": "russian"})
-        beats.append({"start": round(t, 3), "end": round(t + dur, 3), "match": round(best[0], 3)})
-        words += word_times(stamped, b["text"], t, dur)
+        if u["lead"]:
+            parts.append(np.zeros(int(sr * u["lead"]), dtype="float32"))
+            t += u["lead"]
+        uw = word_times(stamped, u["text"], t, dur)
+        pos = 0
+        for i, piece in u["parts"]:            # the words of every beat in this unit
+            n = len(piece.split())
+            ws = uw[pos:pos + n]
+            pos += n
+            words += ws
+            if beats[i] is None:
+                beats[i] = {"start": ws[0]["start"], "end": ws[-1]["end"], "match": round(best[0], 3)}
+            else:
+                beats[i]["end"] = ws[-1]["end"]
+        if len(u["parts"]) == 1 and u["parts"][0][1] == job["beats"][u["parts"][0][0]]["text"]:
+            beats[u["parts"][0][0]].update(start=round(t, 3), end=round(t + dur, 3))   # whole-beat unit: as before
         parts.append(wav)
         t += dur
-        if i < len(job["beats"]) - 1:
-            gap = job.get("gap", 0.45) + b.get("pause_after", 0.0)
-            parts.append(np.zeros(int(sr * gap), dtype="float32"))
-            t += gap
-        print(f"beat {i + 1}: {dur:.2f}s match {best[0]:.2f}", flush=True)
+        if u_i < len(units) - 1:
+            parts.append(np.zeros(int(sr * u["gap"]), dtype="float32"))
+            t += u["gap"]
+        print(f"unit {u_i + 1}: {dur:.2f}s match {best[0]:.2f}", flush=True)
     sf.write(job["out_wav"], np.concatenate(parts), sr)
     Path(job["out_json"]).write_text(json.dumps({"duration": round(t, 3), "beats": beats, "words": words},
                                                 ensure_ascii=False, indent=1), encoding="utf-8")
