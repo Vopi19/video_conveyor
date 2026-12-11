@@ -42,11 +42,14 @@ MODEL_CFG = dict(dim=1024, depth=22, heads=16, ff_mult=2, text_dim=512, conv_lay
 _ASR = None
 
 
-def asr(audio, sr: int | None = None, device: str = "cuda") -> str:
-    """Whisper large-v3-turbo, Russian. `audio` is a file path or a float array (then give sr)."""
+def asr(audio, sr: int | None = None, device: str | None = None) -> str:
+    """Whisper large-v3-turbo, Russian. `audio` is a file path or a float array (then give sr).
+    Runs on the GPU when there is a CUDA one, else on the CPU (slower, same result)."""
     global _ASR
     if _ASR is None:
+        import torch
         from transformers import pipeline
+        device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         _ASR = pipeline("automatic-speech-recognition", model="openai/whisper-large-v3-turbo", device=device)
     if not isinstance(audio, (str, Path)):
         audio = {"raw": audio, "sampling_rate": sr}
