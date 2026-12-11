@@ -30,9 +30,11 @@ def library(name: str) -> Any:
 
 
 def load_theme(name: str | None) -> dict:
-    """library/themes/<name>.yaml — palette, colour roles, caption colours, style switches."""
-    theme = load_yaml(LIBRARY / "themes" / f"{name or 'default'}.yaml")
-    theme["name"] = name or "default"
+    """A theme: palette, colour roles, caption colours, style switches. `name` is either a base
+    theme in library/themes/ or a path to a .yaml file (a project's theme.yaml)."""
+    path = Path(name) if name and str(name).endswith(".yaml") else LIBRARY / "themes" / f"{name or 'default'}.yaml"
+    theme = load_yaml(path)
+    theme["name"] = path.stem if path.name != "theme.yaml" else path.parent.name
     return theme
 
 

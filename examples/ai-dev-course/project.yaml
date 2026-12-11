@@ -1,0 +1,20 @@
+# Демо-проєкт: як виглядає налаштований проєкт. Твої проєкти — у projects/ (поза git), створюй їх
+# командою /new_prod у Claude Code або `python -m factory new-project <slug>`.
+name: Розробка з нейромережами — курс
+slug: ai-dev-course
+created: "2026-12-11"
+format: короткі вертикальні рекламні ролики 9:16, ~15 с
+goal: перехід у профіль TikTok, де посилання на повний курс
+audience: розробники-початківці й мідли, які ще пишуть увесь код руками
+platforms: [tiktok]
+language: uk
+cta: Повний курс — посилання в профілі
+hero:
+  kind: pixel_character
+  description: високий темний силует у довгому пальті під парасолькою, червоний шарф, маленький
+    світний екран у руці; «говорить» очима, які світяться в такт голосу. Стоїть у дощовому полі.
+voice:
+  engine: piper
+  speaker: mykyta
+budget_usd: 0
+style_refs: [assets/palette.png]

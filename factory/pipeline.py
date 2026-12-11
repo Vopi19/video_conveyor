@@ -7,7 +7,7 @@ import shutil
 import time
 from pathlib import Path
 
-from . import avatar, costs, local_voice, matrix, qa, render, report, script, voice
+from . import avatar, costs, espeech_voice, local_voice, matrix, qa, render, report, script, voice
 from .common import RUNS, library, load_config, load_product, read_json, write_json
 
 
@@ -43,20 +43,21 @@ def render_run(run_dir: Path, spend: bool = False, only: list[str] | None = None
     for v in data["variants"]:
         if only and v["id"] not in only:
             continue
+        vmode = "espeech" if not spend and (v.get("voice") or {}).get("engine") == "espeech" else mode
         prev = results.get(v["id"])
-        if prev and prev.get("qa", {}).get("ok") and prev.get("mode") == mode:
+        if prev and prev.get("qa", {}).get("ok") and prev.get("mode") == vmode:
             continue
         t0 = time.monotonic()
         vdir = run_dir / v["id"]
         vdir.mkdir(exist_ok=True)
         try:
-            results[v["id"]] = _render_variant(v, product, vdir, run_dir, cfg, rules, mode)
+            results[v["id"]] = _render_variant(v, product, vdir, run_dir, cfg, rules, vmode)
         except costs.BudgetStop as e:
-            results[v["id"]] = {"error": str(e), "mode": mode}
+            results[v["id"]] = {"error": str(e), "mode": vmode}
             write_json(run_dir / "results.json", results)
             raise
         except Exception as e:  # one broken variant must not sink the other nine
-            results[v["id"]] = {"error": f"{type(e).__name__}: {e}", "mode": mode}
+            results[v["id"]] = {"error": f"{type(e).__name__}: {e}", "mode": vmode}
         results[v["id"]]["seconds"] = round(time.monotonic() - t0, 1)
         write_json(run_dir / "results.json", results)
     report.write(run_dir, product, data, results, costs.spent(run_dir))
@@ -71,6 +72,8 @@ def _render_variant(v, product, vdir, run_dir, cfg, rules, mode) -> dict:
         timeline = voice.elevenlabs(v["beats"], vdir, cfg)
         costs.record(run_dir, "elevenlabs", v["id"],
                      timeline["chars"] / 1000 * cfg["prices"]["elevenlabs_per_1k_chars"], f"{timeline['chars']} chars")
+    elif mode == "espeech":
+        timeline = espeech_voice.synthesize(v["beats"], vdir, v["voice"])
     elif mode == "local":
         timeline = local_voice.synthesize(v["beats"], vdir, cfg)
     else:

@@ -88,6 +88,10 @@ def check(variant: dict, timeline: dict, result: dict, vdir: Path, cfg: dict, ru
         result["heard"] = heard
         add("voice_intelligible", heard["similarity"] >= rules["min_voice_similarity"],
             f"{heard['similarity']:.0%} of the script heard back by Whisper")
+    if timeline.get("mode") == "espeech":     # every take was heard back by Whisper while voicing
+        worst = min(timeline["matches"]) if timeline.get("matches") else 0
+        add("voice_intelligible", worst >= rules["min_voice_similarity"],
+            f"worst scene {worst:.0%} of the words heard back by Whisper")
     for name, file in result["outputs"].items():
         if name != "9x16":
             ok = (vdir / file).exists() and (vdir / file).stat().st_size > 0

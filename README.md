@@ -12,9 +12,9 @@
 
 Два входи, один рендер:
 
-- **`make storyboards/<ролик>.yaml`** — будь-який ролик, написаний по сценах: людиною, LLM
+- **`make <проєкт>/storyboards/<ролик>.yaml`** — будь-який ролик, написаний по сценах: людиною, LLM
   або агентами (планувальник → розкадровувальник, див. `docs/flow.md`). Формат —
-  [storyboards/README.md](storyboards/README.md).
+  [docs/storyboard.md](docs/storyboard.md).
 - **`run products/<товар>`** — e-commerce: бриф товару → матриця «хук × формат × CTA» →
   N варіантів, щоб маркетинг побачив, який саме елемент продає.
 
@@ -24,7 +24,7 @@
 python -m venv .venv
 .venv\Scripts\python -m pip install -r requirements.txt
 .venv\Scripts\python -m playwright install chromium   # браузер для рендеру сцен
-.venv\Scripts\python -m factory make storyboards/ai-dev-course.yaml
+.venv\Scripts\python -m factory make examples/ai-dev-course/storyboards/ai-dev-course.yaml
 .venv\Scripts\python -m factory run products/neck-massager
 ```
 

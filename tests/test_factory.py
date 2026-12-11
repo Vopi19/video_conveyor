@@ -179,7 +179,8 @@ def test_storyboard_lint_blocks_numbers_not_in_facts():
 
 def test_storyboard_end_to_end(tmp_path):
     from factory import storyboard
-    run_dir = storyboard.plan(ROOT / "storyboards" / "ai-dev-course.yaml")
+    run_dir = storyboard.plan(ROOT / "examples" / "ai-dev-course" / "storyboards" / "ai-dev-course.yaml")
+    assert run_dir.parent == ROOT / "examples" / "ai-dev-course" / "runs", "a project renders into its own runs/"
     try:
         r = pipeline.render_run(run_dir)["v01"]
         assert "error" not in r, r.get("error")
@@ -199,7 +200,7 @@ def test_theme_scene_roles_cover_what_the_world_uses():
     used = set()
     for f in ("_world.js", "_world_object.js", "host_pixel.html"):
         used |= set(re.findall(r"\bC\.([a-z_]+)", (SCENES / f).read_text(encoding="utf-8")))
-    for name in ("rain-pixel", "rain-earth"):
+    for name in ("rain-pixel", "rain-earth", str(ROOT / "examples" / "ai-dev-course" / "theme.yaml")):
         missing = used - set(load_theme(name)["scene"])
         assert not missing, (name, missing)
 
@@ -213,3 +214,47 @@ def test_every_theme_survives_the_trip_into_a_scene():
         theme = load_theme(f.stem)
         theme["probe"] = __import__("datetime").date(2026, 12, 11)
         assert "window.THEME" in build_html("title", {"lines": ["x"]}, 1.0, theme)
+
+
+def test_new_project_gets_full_skeleton_and_unapproved_style(tmp_path):
+    from factory import project
+    from factory.common import load_yaml
+    pdir = project.create("Мій Проєкт 2", base_theme="rain-pixel", root=tmp_path)
+    assert pdir.name == "mii-proiekt-2", "Cyrillic titles are transliterated, not dropped"
+    assert (pdir / "project.yaml").exists()
+    assert all((pdir / d).is_dir() for d in project.SUBDIRS)
+    assert load_yaml(pdir / "theme.yaml")["approved"] is False, "a new project's style starts unapproved"
+    assert project.for_path(pdir / "storyboards" / "x.yaml") == pdir.resolve()
+    with pytest.raises(FileExistsError):
+        project.create(pdir.name, root=tmp_path)
+
+
+def test_project_scene_overrides_the_shared_one(tmp_path):
+    from factory import project
+    from factory.scenes import build_html
+    pdir = project.create("override", root=tmp_path)
+    (pdir / "scenes" / "title.html").write_text("<!--BASE--><p>PROJECT TITLE</p><script>window.renderAt=()=>{}</script>",
+                                                encoding="utf-8")
+    html = build_html("title", {"lines": ["x"]}, 1.0, {}, project.scene_dirs(pdir)[:-1])
+    assert "PROJECT TITLE" in html
+    assert "PROJECT TITLE" not in build_html("title", {"lines": ["x"]}, 1.0, {})
+
+
+def test_new_prod_toolchain_end_to_end(tmp_path):
+    """The steps /new_prod drives, in order: project → palette from an image → own copy of a scene
+    → a style still in the project's theme → approval."""
+    from factory import project
+    from factory.common import load_theme, load_yaml
+    from factory.scenes import SceneRenderer
+    pal = project.palette_from_image(ROOT / "examples" / "ai-dev-course" / "assets" / "palette.png")
+    assert len(pal) == 20 and set(pal) == set(load_theme("rain-pixel")["palette"]), "swatches come back exactly"
+    pdir = project.create("toolchain", base_theme="rain-pixel", root=tmp_path)
+    copied = project.copy_scene(pdir, "host_pixel")
+    copied.write_text(copied.read_text(encoding="utf-8").replace("C.scarf_light", "C.eye_high"), encoding="utf-8")
+    with SceneRenderer(1080, 1920, 30, load_theme(str(pdir / "theme.yaml")), project.scene_dirs(pdir)[:-1]) as r:
+        png = r.still("host_pixel", {"loud": [0.9]}, 1.0, 3.0)
+    assert png[:8] == b"\x89PNG\r\n\x1a\n"
+    assert load_yaml(pdir / "theme.yaml")["approved"] is False
+    day = project.approve(pdir)
+    assert load_yaml(pdir / "theme.yaml")["approved"] == day
+    assert project.approve(pdir) == day and (pdir / "theme.yaml").read_text(encoding="utf-8").count("approved:") == 1

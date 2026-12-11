@@ -24,8 +24,17 @@ SCENES = LIBRARY / "scenes"
 X264 = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
 
 
-def templates() -> list[str]:
-    return sorted(p.stem for p in SCENES.glob("*.html"))
+def templates(dirs: list[Path] | None = None) -> list[str]:
+    dirs = dirs or [SCENES]
+    return sorted({p.stem for d in dirs for p in Path(d).glob("*.html")})
+
+
+def _find(name: str, dirs: list[Path]) -> Path:
+    """First match wins: a project's own scene overrides the shared one."""
+    for d in dirs:
+        if (Path(d) / name).exists():
+            return Path(d) / name
+    raise ValueError(f"{name!r} not found in {', '.join(str(d) for d in dirs)}")
 
 
 def theme_css(theme: dict) -> str:
@@ -33,27 +42,29 @@ def theme_css(theme: dict) -> str:
     return ":root{" + "".join(f"--{k.replace('_', '-')}:{v};" for k, v in roles.items()) + "}"
 
 
-def build_html(template: str, params: dict, duration: float, theme: dict | None = None) -> str:
-    path = SCENES / f"{template}.html"
-    if not path.exists():
-        raise ValueError(f"unknown scene template {template!r}; available: {', '.join(templates())}")
-    body = path.read_text(encoding="utf-8")
+def build_html(template: str, params: dict, duration: float, theme: dict | None = None,
+               dirs: list[Path] | None = None) -> str:
+    dirs = [Path(d) for d in (dirs or [])] + [SCENES]
+    if template not in templates(dirs):
+        raise ValueError(f"unknown scene template {template!r}; available: {', '.join(templates(dirs))}")
+    body = _find(f"{template}.html", dirs).read_text(encoding="utf-8")
     theme = theme or {}
-    head = (f"<style>{(SCENES / '_base.css').read_text(encoding='utf-8')}{theme_css(theme)}</style>"
+    head = (f"<style>{_find('_base.css', dirs).read_text(encoding='utf-8')}{theme_css(theme)}</style>"
             f"<script>window.PARAMS = {json.dumps(params, ensure_ascii=False)};"
             f" window.THEME = {json.dumps(theme, ensure_ascii=False, default=str)};"   # dates etc. from YAML
-            f" window.DURATION = {duration:.4f};\n{(SCENES / '_base.js').read_text(encoding='utf-8')}</script>")
+            f" window.DURATION = {duration:.4f};\n{_find('_base.js', dirs).read_text(encoding='utf-8')}</script>")
     # <!--INCLUDE:file.js--> pulls a shared script from library/scenes/ (e.g. the rainy world).
     for inc in re.findall(r"<!--INCLUDE:([\w.-]+)-->", body):
-        body = body.replace(f"<!--INCLUDE:{inc}-->", f"<script>\n{(SCENES / inc).read_text(encoding='utf-8')}\n</script>")
+        body = body.replace(f"<!--INCLUDE:{inc}-->", f"<script>\n{_find(inc, dirs).read_text(encoding='utf-8')}\n</script>")
     return body.replace("<!--BASE-->", head)
 
 
 class SceneRenderer:
     """One headless browser reused for every scene of a video (launching costs ~1 s)."""
 
-    def __init__(self, w: int, h: int, fps: int, theme: dict | None = None):
+    def __init__(self, w: int, h: int, fps: int, theme: dict | None = None, dirs: list[Path] | None = None):
         self.w, self.h, self.fps, self.theme = w, h, fps, theme or {}
+        self.dirs = dirs or []
         self._pw = self._browser = None
 
     def __enter__(self):
@@ -74,7 +85,7 @@ class SceneRenderer:
         frames = max(int(round(dur * self.fps)), 1)
         page = self._browser.new_page(viewport={"width": self.w, "height": self.h}, device_scale_factor=1)
         try:
-            page.set_content(build_html(template, params, frames / self.fps, self.theme), wait_until="load")
+            page.set_content(build_html(template, params, frames / self.fps, self.theme, self.dirs), wait_until="load")
             page.evaluate("document.fonts.ready")
             cmd = [ffmpeg_exe(), "-hide_banner", "-loglevel", "error", "-y", "-f", "image2pipe",
                    "-framerate", str(self.fps), "-c:v", "mjpeg", "-i", "-", "-vf", "setsar=1",
@@ -98,7 +109,7 @@ class SceneRenderer:
         """One PNG frame at time t — used by tests to prove frames are a pure function of t."""
         page = self._browser.new_page(viewport={"width": self.w, "height": self.h}, device_scale_factor=1)
         try:
-            page.set_content(build_html(template, params, dur, self.theme), wait_until="load")
+            page.set_content(build_html(template, params, dur, self.theme, self.dirs), wait_until="load")
             page.evaluate("document.fonts.ready")
             page.evaluate(f"window.renderAt({t:.5f})")
             return page.screenshot(type="png")

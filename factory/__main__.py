@@ -18,7 +18,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from . import __version__, brief, pipeline, storyboard
+from . import __version__, brief, pipeline, project, storyboard
 from .common import ROOT, ffmpeg_exe, load_config, load_product, read_json
 
 
@@ -77,6 +77,26 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("make", help="render one video from a storyboard YAML")
     p.add_argument("storyboard")
     p.add_argument("--spend", action="store_true")
+    p = sub.add_parser("new-project", help="create projects/<slug>/ with project.yaml and a theme to tune")
+    p.add_argument("slug")
+    p.add_argument("--name")
+    p.add_argument("--from-theme", default="default", help="base theme from library/themes")
+    sub.add_parser("projects", help="list projects and examples")
+    p = sub.add_parser("palette", help="hex colours of a palette or reference image")
+    p.add_argument("image")
+    p.add_argument("--max", type=int, default=24)
+    p = sub.add_parser("still", help="render one frame of a scene in a project's style (style check)")
+    p.add_argument("project")
+    p.add_argument("template")
+    p.add_argument("--params", default="{}", help="JSON params or @file.json")
+    p.add_argument("--t", type=float, default=1.0, help="moment, seconds")
+    p.add_argument("--dur", type=float, default=3.0, help="scene length the moment is in")
+    p.add_argument("-o", "--out")
+    p = sub.add_parser("copy-scene", help="copy a shared scene/include into a project to restyle it")
+    p.add_argument("project")
+    p.add_argument("name", help="template name (host_pixel) or include file (_world.js)")
+    p = sub.add_parser("approve", help="mark a project's style as approved")
+    p.add_argument("project")
     p = sub.add_parser("brief")
     p.add_argument("product")
     p.add_argument("-o", "--out")
@@ -92,6 +112,38 @@ def main(argv: list[str] | None = None) -> int:
             print(f"brief: {a.out}")
         else:
             print(text)
+        return 0
+    if a.cmd == "new-project":
+        pdir = project.create(a.slug, a.name, a.from_theme)
+        print(f"project: {pdir}")
+        return 0
+    if a.cmd == "projects":
+        for pr in project.all_projects():
+            th = project.load_yaml(Path(pr["_dir"]) / "theme.yaml") if (Path(pr["_dir"]) / "theme.yaml").exists() else {}
+            tag = "example" if pr["_example"] else "project"
+            print(f"  {pr.get('slug', '?'):<24} {tag:<8} style approved: {th.get('approved') or 'no':<12} {pr.get('name', '')}")
+        return 0
+    if a.cmd == "palette":
+        print(" ".join(project.palette_from_image(a.image, a.max)))
+        return 0
+    if a.cmd == "copy-scene":
+        print(f"copied: {project.copy_scene(project.find(a.project), a.name)}")
+        return 0
+    if a.cmd == "approve":
+        print(f"style approved: {project.approve(project.find(a.project))}")
+        return 0
+    if a.cmd == "still":
+        import json as _json
+        from .common import load_theme
+        from .scenes import SceneRenderer
+        pdir = project.find(a.project)
+        params = _json.loads(Path(a.params[1:]).read_text(encoding="utf-8") if a.params.startswith("@") else a.params)
+        out = Path(a.out) if a.out else pdir / "assets" / f"still_{a.template}_{a.t:.1f}s.png"
+        cfg = load_config()
+        w, h, fps = cfg["video"]["width"], cfg["video"]["height"], cfg["video"]["fps"]
+        with SceneRenderer(w, h, fps, load_theme(str(pdir / "theme.yaml")), project.scene_dirs(pdir)[:-1]) as r:
+            out.write_bytes(r.still(a.template, params, a.t, a.dur))
+        print(f"still: {out}")
         return 0
     if a.cmd == "make":
         run_dir = storyboard.plan(a.storyboard)

@@ -8,7 +8,7 @@ from pathlib import Path
 from PIL import Image
 
 from . import graphics
-from .common import ffmpeg_exe, load_theme, run_ffmpeg
+from .common import ROOT, ffmpeg_exe, load_theme, run_ffmpeg
 
 X264 = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "20", "-pix_fmt", "yuv420p"]
 EXPORTS = {"1x1": (1080, 1080), "4x5": (1080, 1350)}
@@ -16,7 +16,9 @@ EXPORTS = {"1x1": (1080, 1080), "4x5": (1080, 1350)}
 # --- captions ---------------------------------------------------------------------------------
 
 DEFAULT_CAPTIONS = {"text": "#ffffff", "highlight": "#ffe500", "outline": "#000000",
-                    "hook_box": "#ffe500", "hook_text": "#000000"}
+                    "hook_box": "#ffe500", "hook_text": "#000000",
+                    # a theme may bring its own font: font_file (path from the repo root) + font (its family name)
+                    "font": "Arial", "size": 86, "hook_size": 64, "outline_px": 7, "bold": True}
 
 
 def ass_color(hex_rgb: str) -> str:
@@ -65,6 +67,7 @@ def captions_ass(timeline: dict, hook_text: str, hook_end: float, w: int, h: int
     c = {**DEFAULT_CAPTIONS, **(colors or {})}
     txt, hil, out = ass_color(c["text"]), ass_color(c["highlight"]), ass_color(c["outline"])
     box, htxt = ass_color(c["hook_box"]), ass_color(c["hook_text"])
+    b = -1 if c["bold"] else 0
     head = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {w}
@@ -73,8 +76,8 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Cap,Arial,86,{txt},{txt},{out},{out},-1,0,0,0,100,100,0,0,1,7,0,2,60,60,{int(h * 0.27)},1
-Style: Hook,Arial,64,{htxt},{htxt},{box},{box},-1,0,0,0,100,100,0,0,3,22,0,8,90,90,{int(h * 0.12)},1
+Style: Cap,{c["font"]},{c["size"]},{txt},{txt},{out},{out},{b},0,0,0,100,100,0,0,1,{c["outline_px"]},0,2,60,60,{int(h * 0.27)},1
+Style: Hook,{c["font"]},{c["hook_size"]},{htxt},{htxt},{box},{box},{b},0,0,0,100,100,0,0,3,22,0,8,90,90,{int(h * 0.12)},1
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
@@ -174,7 +177,7 @@ def assemble(variant: dict, timeline: dict, product: dict, vdir: Path, cfg: dict
     renderer = None
     if pixel_host or any(b["kind"] == "screen" for b in variant["beats"]):
         from .scenes import SceneRenderer
-        renderer = SceneRenderer(w, h, fps, theme).__enter__()
+        renderer = SceneRenderer(w, h, fps, theme, [Path(d) for d in variant.get("scene_dirs", [])]).__enter__()
     try:
         last = len(variant["beats"]) - 1
         for i, (beat, t) in enumerate(zip(variant["beats"], timeline["beats"])):
@@ -240,6 +243,13 @@ def assemble(variant: dict, timeline: dict, product: dict, vdir: Path, cfg: dict
     (work / "captions.ass").write_text(
         captions_ass(timeline, hook_title, timeline["beats"][0]["end"], w, h, theme.get("captions")),
         encoding="utf-8")
+    subs = "subtitles=captions.ass"
+    font_file = (theme.get("captions") or {}).get("font_file")
+    if font_file:                       # libass finds the theme's font in the run folder
+        src = Path(font_file) if Path(font_file).is_absolute() else ROOT / font_file
+        (work / "fonts").mkdir(exist_ok=True)
+        (work / "fonts" / src.name).write_bytes(src.read_bytes())
+        subs += ":fontsdir=fonts"
     if style.get("pixel"):
         pixelate(work / "video.mp4", work / "video_px.mp4", theme["palette"] if style.get("palette_snap") else None,
                  int(style.get("pixel_scale", 2)), w, h)
@@ -248,7 +258,7 @@ def assemble(variant: dict, timeline: dict, product: dict, vdir: Path, cfg: dict
     master = vdir / "final_9x16.mp4"
     # cwd=work so the subtitles filter gets a bare filename: no Windows drive-letter escaping.
     run_ffmpeg(["-i", "video.mp4", "-i", str((vdir / timeline["audio"]).resolve()),
-                "-vf", "subtitles=captions.ass", "-af", "apad", "-t", f"{total:.3f}",
+                "-vf", subs, "-af", "apad", "-t", f"{total:.3f}",
                 *X264, "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", str(master.resolve())], cwd=work)
 
     outputs = {"9x16": master.name}

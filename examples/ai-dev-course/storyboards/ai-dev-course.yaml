@@ -4,7 +4,6 @@ id: ai-dev-course
 title: Розробка з нейромережами — курс
 goal: перехід у профіль TikTok → посилання на повний курс
 hero: default            # ключ аватара з config.yaml → heygen.avatars
-theme: rain-pixel        # library/themes/rain-pixel.yaml: палітра, піксель, ведучий — піксельний персонаж
 hold_sec: 1.5            # затримка на останній сцені (кнопка) після голосу
 facts: []                # цифри, які можна казати й показувати. У брифі цифр немає — у ролику теж
 
