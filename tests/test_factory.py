@@ -202,3 +202,14 @@ def test_theme_scene_roles_cover_what_the_world_uses():
     for name in ("rain-pixel", "rain-earth"):
         missing = used - set(load_theme(name)["scene"])
         assert not missing, (name, missing)
+
+
+def test_every_theme_survives_the_trip_into_a_scene():
+    """A YAML value that JSON cannot hold (an unquoted date, say) must not break scene rendering:
+    that exact bug shipped once in the rain-pixel theme."""
+    from factory.common import LIBRARY, load_theme
+    from factory.scenes import build_html
+    for f in (LIBRARY / "themes").glob("*.yaml"):
+        theme = load_theme(f.stem)
+        theme["probe"] = __import__("datetime").date(2026, 12, 11)
+        assert "window.THEME" in build_html("title", {"lines": ["x"]}, 1.0, theme)

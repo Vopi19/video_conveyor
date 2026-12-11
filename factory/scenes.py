@@ -41,7 +41,7 @@ def build_html(template: str, params: dict, duration: float, theme: dict | None 
     theme = theme or {}
     head = (f"<style>{(SCENES / '_base.css').read_text(encoding='utf-8')}{theme_css(theme)}</style>"
             f"<script>window.PARAMS = {json.dumps(params, ensure_ascii=False)};"
-            f" window.THEME = {json.dumps(theme, ensure_ascii=False)};"
+            f" window.THEME = {json.dumps(theme, ensure_ascii=False, default=str)};"   # dates etc. from YAML
             f" window.DURATION = {duration:.4f};\n{(SCENES / '_base.js').read_text(encoding='utf-8')}</script>")
     # <!--INCLUDE:file.js--> pulls a shared script from library/scenes/ (e.g. the rainy world).
     for inc in re.findall(r"<!--INCLUDE:([\w.-]+)-->", body):
