@@ -7,3 +7,7 @@ pillow
 imageio-ffmpeg
 numpy
 pytest
+piper-tts
+faster-whisper
+num2words
+playwright

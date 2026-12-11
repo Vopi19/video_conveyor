@@ -18,7 +18,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 
-from . import __version__, brief, pipeline
+from . import __version__, brief, pipeline, storyboard
 from .common import ROOT, ffmpeg_exe, load_config, load_product, read_json
 
 
@@ -66,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
     for name in ("run", "plan"):
         p = sub.add_parser(name)
         p.add_argument("product")
-        p.add_argument("-n", type=int, default=10)
+        p.add_argument("-n", type=int, default=1)
         p.add_argument("--writer", choices=["template", "claude-api", "claude-cli"])
         if name == "run":
             p.add_argument("--spend", action="store_true", help="call paid APIs (ElevenLabs, HeyGen)")
@@ -74,6 +74,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("run_dir")
     p.add_argument("--spend", action="store_true")
     p.add_argument("--only", help="comma-separated variant ids")
+    p = sub.add_parser("make", help="render one video from a storyboard YAML")
+    p.add_argument("storyboard")
+    p.add_argument("--spend", action="store_true")
     p = sub.add_parser("brief")
     p.add_argument("product")
     p.add_argument("-o", "--out")
@@ -90,6 +93,12 @@ def main(argv: list[str] | None = None) -> int:
         else:
             print(text)
         return 0
+    if a.cmd == "make":
+        run_dir = storyboard.plan(a.storyboard)
+        _print_plan(run_dir)
+        results = pipeline.render_run(run_dir, spend=a.spend)
+        _print_results(run_dir, results)
+        return 0 if all(r.get("qa", {}).get("ok") for r in results.values()) else 1
     if a.cmd in ("plan", "run"):
         run_dir = pipeline.plan(a.product, a.n, a.writer)
         _print_plan(run_dir)

@@ -1,0 +1,78 @@
+approved: 2026-12-11   # стиль погоджено користувачем: перевірки стилю під час розкадровки пропускаються (docs/flow.md, п. 0.1)
+# Тема «дощ, піксель». Палітра — 20 кольорів, знятих з референсу (11.12.2026):
+# лілово-сірий туман, синя вода, зелена трава, теплі акценти.
+# Кожен кадр ролика зводиться до цих кольорів без змішування (style.pixel), тож у відео
+# немає жодного кольору поза палітрою, окрім чітких субтитрів поверх.
+
+palette: ["#bcafb6", "#a8a0aa", "#928d9a", "#7d7688", "#695a75", "#503f58", "#3e3042", "#2d222e",
+          "#989ea1", "#768c9c", "#636e94", "#515670", "#40414e", "#b1a599", "#a09b72", "#758672",
+          "#57646e", "#a67c6a", "#98585b", "#6f3c50"]
+
+roles:                 # кольори інтерфейсних сцен (VS Code, порівняння, профіль)
+  bg: "#2d222e"
+  panel: "#3e3042"
+  panel2: "#2d222e"
+  line: "#503f58"
+  text: "#bcafb6"
+  muted: "#928d9a"
+  accent: "#768c9c"
+  accent2: "#98585b"
+  ok: "#758672"
+  warn: "#a67c6a"
+  code_kw: "#a67c6a"
+  code_str: "#a09b72"
+  code_fn: "#989ea1"
+  code_comment: "#695a75"
+  diff_add: "#40414e"
+
+scene:                 # кольори піксельної сцени з персонажем (host_pixel)
+  sky: "#bcafb6"
+  sky_top: "#a8a0aa"
+  fog: "#bcafb6"
+  forest_far: "#928d9a"
+  forest_mid: "#7d7688"
+  forest_near: "#503f58"
+  ground_far: "#928d9a"
+  grass: "#57646e"
+  grass_light: "#758672"
+  grass_dark: "#40414e"
+  grass_hi: "#a09b72"
+  path: "#636e94"
+  path_light: "#768c9c"
+  path_edge: "#515670"
+  bush: "#3e3042"
+  bush_dark: "#2d222e"
+  trunk: "#3e3042"
+  trunk_dark: "#2d222e"
+  canopy: "#503f58"
+  canopy_light: "#695a75"
+  ink: "#2d222e"         # силует персонажа, парасолька
+  rib: "#503f58"
+  coat_rim: "#3e3042"
+  collar: "#b1a599"
+  scarf: "#98585b"
+  scarf_light: "#a67c6a"
+  hand: "#b1a599"
+  eye_low: "#a67c6a"
+  eye_mid: "#b1a599"
+  eye_high: "#bcafb6"
+  eye_glow: "#6f3c50"
+  screen: "#768c9c"
+  screen_light: "#989ea1"
+  lamp: "#a67c6a"
+  lamp_light: "#b1a599"
+  halo: "#b1a599"
+
+captions:
+  text: "#bcafb6"
+  highlight: "#a09b72"
+  outline: "#2d222e"
+  hook_box: "#a67c6a"
+  hook_text: "#2d222e"
+
+style:
+  pixel: true          # пікселізація всього відео (крупні пікселі)
+  palette_snap: false  # жорстко зводити кожен піксель до палітри: рве плавні градієнти туману на смуги
+  pixel_scale: 2       # 1080×1920 → 540×960 «пікселів»; 3 вже вбиває дрібний текст коду
+  camera: false        # без наїздів камери: у пікселі плавний зум перетворюється на сходинки
+  host: pixel_character  # ведучий — піксельний персонаж (сцена host_pixel), а не заглушка

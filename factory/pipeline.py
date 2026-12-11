@@ -7,7 +7,7 @@ import shutil
 import time
 from pathlib import Path
 
-from . import avatar, costs, matrix, qa, render, report, script, voice
+from . import avatar, costs, local_voice, matrix, qa, render, report, script, voice
 from .common import RUNS, library, load_config, load_product, read_json, write_json
 
 
@@ -28,42 +28,51 @@ def plan(product_path: str, n: int, writer: str | None = None, run_dir: Path | N
     return run_dir
 
 
+def free_mode(cfg: dict) -> str:
+    """local = Piper voice if its model is on disk; preview = silent track (no models needed)."""
+    return "local" if local_voice.available(cfg) else "preview"
+
+
 def render_run(run_dir: Path, spend: bool = False, only: list[str] | None = None) -> dict:
     cfg = load_config()
+    mode = "paid" if spend else free_mode(cfg)
     rules = library("rules")
     data = read_json(run_dir / "plan.json")
-    product = load_product(data["product_path"])
+    product = load_product(data["product_path"]) if "product_path" in data else data["brief"]
     results = read_json(run_dir / "results.json", {})
     for v in data["variants"]:
         if only and v["id"] not in only:
             continue
         prev = results.get(v["id"])
-        if prev and prev.get("qa", {}).get("ok") and prev.get("mode") == ("paid" if spend else "preview"):
+        if prev and prev.get("qa", {}).get("ok") and prev.get("mode") == mode:
             continue
         t0 = time.monotonic()
         vdir = run_dir / v["id"]
         vdir.mkdir(exist_ok=True)
         try:
-            results[v["id"]] = _render_variant(v, product, vdir, run_dir, cfg, rules, spend)
+            results[v["id"]] = _render_variant(v, product, vdir, run_dir, cfg, rules, mode)
         except costs.BudgetStop as e:
-            results[v["id"]] = {"error": str(e), "mode": "paid"}
+            results[v["id"]] = {"error": str(e), "mode": mode}
             write_json(run_dir / "results.json", results)
             raise
         except Exception as e:  # one broken variant must not sink the other nine
-            results[v["id"]] = {"error": f"{type(e).__name__}: {e}", "mode": "paid" if spend else "preview"}
+            results[v["id"]] = {"error": f"{type(e).__name__}: {e}", "mode": mode}
         results[v["id"]]["seconds"] = round(time.monotonic() - t0, 1)
         write_json(run_dir / "results.json", results)
     report.write(run_dir, product, data, results, costs.spent(run_dir))
     return results
 
 
-def _render_variant(v, product, vdir, run_dir, cfg, rules, spend) -> dict:
+def _render_variant(v, product, vdir, run_dir, cfg, rules, mode) -> dict:
+    spend = mode == "paid"
     est = read_json(run_dir / "plan.json")["estimate"]["per_variant"][v["id"]]
     if spend:
         costs.guard(run_dir, cfg, est["voice"], f"{v['id']} voice")
         timeline = voice.elevenlabs(v["beats"], vdir, cfg)
         costs.record(run_dir, "elevenlabs", v["id"],
                      timeline["chars"] / 1000 * cfg["prices"]["elevenlabs_per_1k_chars"], f"{timeline['chars']} chars")
+    elif mode == "local":
+        timeline = local_voice.synthesize(v["beats"], vdir, cfg)
     else:
         timeline = voice.preview(v["beats"], vdir, rules["words_per_sec"])
     write_json(vdir / "timeline.json", timeline)
@@ -80,7 +89,7 @@ def _render_variant(v, product, vdir, run_dir, cfg, rules, spend) -> dict:
         costs.record(run_dir, "heygen", v["id"], usd, f"{secs:.1f}s {cfg['heygen']['engine']}")
 
     result = render.assemble(v, timeline, product, vdir, cfg, rules, avatar_video, segs)
-    result["mode"] = "paid" if spend else "preview"
+    result["mode"] = mode
     result["qa"] = qa.check(v, timeline, result, vdir, cfg, rules)
     if result["qa"]["ok"]:
         shutil.rmtree(vdir / "_work", ignore_errors=True)

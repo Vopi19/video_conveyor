@@ -1,0 +1,31 @@
+approved: false     # стиль ще погоджується з користувачем: перевірки стилю — під час розкадровки (docs/flow.md, п. 0.1)
+# Базова тема: темна, плоска, без пікселізації.
+palette: ["#0d1117", "#161b22", "#1f2630", "#2d3540", "#e6edf3", "#8b949e", "#7c5cff", "#3fb950",
+          "#f0883e", "#ff7b72", "#a5d6ff", "#d2a8ff"]
+roles:
+  bg: "#0d1117"
+  panel: "#161b22"
+  panel2: "#1f2630"
+  line: "#2d3540"
+  text: "#e6edf3"
+  muted: "#8b949e"
+  accent: "#7c5cff"
+  accent2: "#ff7b72"
+  ok: "#3fb950"
+  warn: "#f0883e"
+  code_kw: "#ff7b72"
+  code_str: "#a5d6ff"
+  code_fn: "#d2a8ff"
+  code_comment: "#8b949e"
+  diff_add: "#1b3a26"
+captions:
+  text: "#ffffff"
+  highlight: "#ffe500"
+  outline: "#000000"
+  hook_box: "#ffe500"
+  hook_text: "#000000"
+style:
+  pixel: false
+  pixel_scale: 1
+  camera: false
+  host: placeholder

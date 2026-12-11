@@ -122,3 +122,83 @@ def test_captions_never_overlap():
     spans_ = sorted((secs(a), secs(b)) for a, b in caps)
     assert all(spans_[i][1] <= spans_[i + 1][0] + 1e-6 for i in range(len(spans_) - 1))
     assert "хвилин." not in [l for l in ass.splitlines() if ",Hook," in l][0]
+
+
+def test_speakable_turns_numbers_and_latin_into_cyrillic():
+    from factory.local_voice import speakable
+    assert speakable("1299") == "одна тисяча двісті дев'яносто дев'ять"
+    assert speakable("4.8") == "чотири кома вісім"
+    assert speakable("NeckRelax.") == "некрелакс."
+    assert speakable("Шия") == "шия"
+    assert speakable("превʼю") == "прев'ю"
+
+
+def test_judder_check_fails_pixel_snapping_zoom_and_passes_ours(tmp_path, product):
+    """The instrument is proven both ways: ffmpeg's zoompan (crop snapped to whole pixels, what
+    the first version used) must be caught, our sub-pixel zoom must pass."""
+    from factory import graphics, qa
+    from factory.common import run_ffmpeg
+    rules = library("rules")
+    w, h, fps, frames = 1080, 1920, 30, 75
+    still = graphics.product_still(None, product, tmp_path / "still.png", w, h)
+    snapping = tmp_path / "snapping.mp4"
+    run_ffmpeg(["-loop", "1", "-i", str(still), "-vf",
+                f"zoompan=z='1+0.10*on/{frames}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d={frames}:s={w}x{h}:fps={fps}",
+                "-frames:v", str(frames), *render.X264, str(snapping)])
+    smooth = tmp_path / "smooth.mp4"
+    render.segment_still_zoom(still, smooth, frames / fps, w, h, fps, zoom_in=True)
+    bad, good = qa.motion_jitter(snapping)["worst"], qa.motion_jitter(smooth)["worst"]
+    assert bad > rules["max_motion_jitter"], bad
+    assert good <= rules["max_motion_jitter"], good
+
+
+def test_scene_frames_are_a_pure_function_of_time():
+    """Rendering the same moment twice (in fresh pages) must give identical pixels: that is what
+    makes scene motion judder-free and runs reproducible."""
+    from factory.scenes import SceneRenderer
+    params = {"prompt": "Зроби форму", "lines": ["def f():", "    return 1"], "badge": "ok", "file": "a.py"}
+    with SceneRenderer(1080, 1920, 30) as r:
+        a = r.still("code_ai", params, 1.7, 3.0)
+        b = r.still("code_ai", params, 1.7, 3.0)
+        c = r.still("code_ai", params, 0.3, 3.0)
+    assert a == b
+    assert a != c
+
+
+def test_storyboard_lint_blocks_numbers_not_in_facts():
+    from factory import storyboard
+    sb = {"id": "x", "facts": ["7"], "scenes": [
+        {"kind": "host", "text": "Досі пишеш код руками?"},
+        {"kind": "screen", "text": "За 7 днів навчишся, як 500 студентів.",
+         "visual": {"template": "versus", "params": {"title": "у 10 разів швидше",
+                    "left": {"label": "a", "value": "b"}, "right": {"label": "c", "value": "d"}}}},
+        {"kind": "host", "text": "Посилання в профілі, переходь."}]}
+    issues = " ".join(storyboard.lint(storyboard.to_variant(sb), sb)["issues"])
+    assert "500" in issues and "10" in issues and " 7 " not in issues
+
+
+def test_storyboard_end_to_end(tmp_path):
+    from factory import storyboard
+    run_dir = storyboard.plan(ROOT / "storyboards" / "ai-dev-course.yaml")
+    try:
+        r = pipeline.render_run(run_dir)["v01"]
+        assert "error" not in r, r.get("error")
+        assert r["qa"]["ok"], [c for c in r["qa"]["checks"] if not c["ok"]]
+        assert 13.0 <= r["duration"] <= 17.0
+        assert [s["kind"] for s in r["shots"]] == ["host_pixel", "screen", "screen", "host_pixel", "screen"]
+    finally:
+        shutil.rmtree(run_dir, ignore_errors=True)
+
+
+def test_theme_scene_roles_cover_what_the_world_uses():
+    """Every colour role the rainy world and the presenter read must exist in the theme; a missing
+    role renders as transparent and silently punches a hole in the frame."""
+    import re
+    from factory.common import load_theme
+    from factory.scenes import SCENES
+    used = set()
+    for f in ("_world.js", "_world_object.js", "host_pixel.html"):
+        used |= set(re.findall(r"\bC\.([a-z_]+)", (SCENES / f).read_text(encoding="utf-8")))
+    for name in ("rain-pixel", "rain-earth"):
+        missing = used - set(load_theme(name)["scene"])
+        assert not missing, (name, missing)

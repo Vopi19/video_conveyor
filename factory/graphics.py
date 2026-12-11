@@ -75,14 +75,19 @@ def product_still(photo: str | None, product: dict, out: Path, w: int, h: int, s
     src = Image.open(photo).convert("RGB") if photo else placeholder_product(product, 1200, 1200)
     bg = cover(src, W, H).filter(ImageFilter.GaussianBlur(40 * scale))
     bg = Image.blend(bg, Image.new("RGB", bg.size, DARK), 0.35)
-    fg = fit(src, int(W * 0.92), int(H * 0.62))
-    shadow = Image.new("RGBA", (fg.width + 80, fg.height + 80), (0, 0, 0, 0))
-    ImageDraw.Draw(shadow).rounded_rectangle((40, 40, fg.width + 40, fg.height + 40), 40, fill=(0, 0, 0, 150))
-    shadow = shadow.filter(ImageFilter.GaussianBlur(30))
-    x, y = (W - fg.width) // 2, (H - fg.height) // 2 - int(H * 0.04)
-    bg.paste(shadow, (x - 40, y - 20), shadow)
+    # Product card ends above 67% of the height: captions live in 68–73%.
+    fg = fit(src, int(W * 0.9), int(H * 0.5))
+    radius = 36 * scale
+    blur = 18 * scale
+    pad = blur * 3  # room for the whole Gaussian tail: a tighter canvas cuts the shadow off in a step
+    # Even shadow: same rounded shape as the photo, centred under it, no offset to one side.
+    shadow = Image.new("L", (fg.width + 2 * pad, fg.height + 2 * pad), 0)
+    ImageDraw.Draw(shadow).rounded_rectangle((pad, pad, pad + fg.width, pad + fg.height), radius, fill=140)
+    shadow = shadow.filter(ImageFilter.GaussianBlur(blur))
+    x, y = (W - fg.width) // 2, (H - fg.height) // 2 - int(H * 0.08)
+    bg.paste(Image.new("RGB", shadow.size, (0, 0, 0)), (x - pad, y - pad), shadow)
     mask = Image.new("L", fg.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, *fg.size), 36 * scale, fill=255)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, *fg.size), radius, fill=255)
     bg.paste(fg, (x, y), mask)
     bg.save(out)
     return out

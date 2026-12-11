@@ -14,6 +14,14 @@ voice:
   provider: elevenlabs
   voice_id: ""              # id голосу з бібліотеки ElevenLabs
   model_id: eleven_multilingual_v2
+  # Безкоштовна локальна озвучка для чернеток. Моделі лежать у VC_MODELS_DIR (.env), за
+  # замовчуванням ./models: piper/<model>.onnx (+ .onnx.json) і whisper/.
+  local:
+    model: uk_UA-ukrainian_tts-medium
+    speaker: mykyta           # lada | mykyta | tetiana
+    length_scale: 0.8         # >1 повільніше, <1 швидше (1.0 дає ≈1.7 слова/с, для реклами повільно)
+    beat_gap_sec: 0.24        # пауза між бітами
+  whisper_model: small        # слухає готову озвучку і звіряє зі сценарієм
 
 heygen:
   engine: avatar_iii        # avatar_iii | avatar_iv | avatar_v

@@ -1,0 +1,68 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><!--BASE-->
+<style>
+  #c, #f { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; image-rendering: pixelated; }
+  #f { z-index: 3; pointer-events: none; }
+  .stage { z-index: 2; }
+  /* a profile screen standing in the field; the base bezel takes the grass */
+  .phone { position: absolute; left: 150px; top: 198px; width: 780px; height: 1000px; padding: 60px 48px; text-align: center;
+           background: var(--bg); border: 3px solid var(--line); border-radius: 28px 28px 0 0; }
+  .base { position: absolute; left: 150px; top: 1198px; width: 780px; height: 120px; background: var(--panel);
+          border: 3px solid var(--line); border-top: none; }
+  .ava { width: 220px; height: 220px; border-radius: 50%; background: var(--accent); margin: 0 auto 28px;
+         display: flex; align-items: center; justify-content: center; font-size: 96px; font-weight: 800; color: var(--bg); }
+  .name { font-size: 48px; font-weight: 700; }
+  .handle { font-size: 36px; color: var(--muted); margin-top: 8px; }
+  .bio { font-size: 36px; line-height: 1.4; margin: 40px 10px 46px; }
+  .btn { display: inline-block; padding: 30px 56px; border-radius: 22px; background: var(--accent2); color: var(--text);
+         font-size: 44px; font-weight: 700; }
+  .link { margin-top: 26px; font: 30px var(--mono); color: var(--muted); }
+  .tap { position: absolute; z-index: 4; width: 140px; height: 140px; border-radius: 50%; border: 6px solid var(--text); }
+</style></head>
+<body><canvas id="c" width="180" height="320"></canvas><canvas id="f" width="180" height="320"></canvas>
+<script>
+const BACK = document.getElementById("c").getContext("2d"), FRONT = document.getElementById("f").getContext("2d");
+let cx = BACK;
+</script>
+<!--INCLUDE:_world.js-->
+<!--INCLUDE:_world_object.js-->
+<div class="stage" id="obj">
+  <div class="base"></div>
+  <div class="phone">
+    <div class="ava" id="ava"></div>
+    <div class="name" id="name"></div>
+    <div class="handle" id="handle"></div>
+    <div class="bio" id="bio"></div>
+    <div class="btn" id="btn"></div>
+    <div class="link" id="link"></div>
+  </div>
+</div>
+<div class="tap" id="tap"></div>
+<script>
+// PARAMS: name, handle, bio, button, link, initials
+const P = PARAMS;
+const OBJECTS = [{ x0: 25, x1: 155, top: 33 }], GROUND = 219;
+$("#ava").textContent = P.initials || (P.name || "?").slice(0, 1);
+$("#name").textContent = P.name || ""; $("#handle").textContent = P.handle || "";
+$("#bio").textContent = P.bio || ""; $("#btn").textContent = P.button || "Посилання";
+$("#link").textContent = P.link || "";
+window.renderAt = (t) => {
+  worldObjects(t, OBJECTS, GROUND);                 // 0–16%: the screen rises out of the grass
+  $("#bio").style.opacity = span(t, 0.15, 0.3);
+  // the button pops in, then pulses on a slow seamless cycle
+  const btn = $("#btn");
+  const inP = easeBack(span(t, 0.22, 0.38));
+  const pulse = t / DURATION > 0.38 ? 0.04 * Math.sin((t - 0.38 * DURATION) * Math.PI * 1.6) : 0;
+  btn.style.transform = `scale(${0.7 + 0.3 * inP + pulse})`;
+  btn.style.opacity = clamp(inP * 1.4);
+  $("#link").style.opacity = span(t, 0.35, 0.5);
+  // a tap ring expands over the button: "press here"
+  const r = btn.getBoundingClientRect();
+  const on = t / DURATION > 0.45;
+  const cyc = on ? ((t - 0.45 * DURATION) * 1.2) % 1 : 0;
+  const tap = $("#tap");
+  tap.style.left = `${r.left + r.width / 2 - 70}px`; tap.style.top = `${r.top + r.height / 2 - 70}px`;
+  tap.style.opacity = on ? 0.9 * (1 - cyc) : 0;
+  tap.style.transform = `scale(${0.6 + 1.4 * cyc})`;
+};
+window.renderAt(0);
+</script></body></html>

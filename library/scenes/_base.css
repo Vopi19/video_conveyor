@@ -1,0 +1,12 @@
+/* Shared look: flat dark, one accent, no gradients. Scene content lives between 10% and 64%
+   of the height — 66–74% is reserved for captions. */
+:root {
+  --bg: #0d1117; --panel: #161b22; --panel2: #1f2630; --line: #2d3540;
+  --text: #e6edf3; --muted: #8b949e; --accent: #7c5cff; --ok: #3fb950; --warn: #f0883e;
+  --sans: "Segoe UI", "Helvetica Neue", Arial, sans-serif; --mono: Consolas, "Cascadia Mono", monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--bg);
+  color: var(--text); font-family: var(--sans); }
+.stage { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; transform-origin: 540px 760px; }
+.card { background: var(--panel); border: 2px solid var(--line); border-radius: 28px; }

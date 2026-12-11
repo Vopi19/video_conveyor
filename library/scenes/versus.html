@@ -1,0 +1,62 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><!--BASE-->
+<style>
+  #c, #f { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; image-rendering: pixelated; }
+  #f { z-index: 3; pointer-events: none; }
+  .stage { z-index: 2; }
+  /* one board standing in the field: title + two columns; the base bezel takes the grass */
+  .board { position: absolute; left: 36px; top: 228px; width: 1008px; height: 900px; background: var(--bg);
+           border: 3px solid var(--line); border-radius: 14px 14px 0 0; padding: 46px 40px; }
+  .base { position: absolute; left: 36px; top: 1128px; width: 1008px; height: 190px; background: var(--panel);
+          border: 3px solid var(--line); border-top: none; }
+  .title { text-align: center; font-size: 56px; font-weight: 700; margin-bottom: 40px; }
+  .cols { display: flex; gap: 40px; }
+  .col { flex: 1; height: 640px; padding: 36px 32px; background: var(--panel); border: 3px solid var(--line); border-radius: 12px; }
+  .col.right { border-color: var(--accent); }
+  .label { font-size: 40px; font-weight: 700; margin-bottom: 18px; }
+  .left .label { color: var(--muted); } .right .label { color: var(--accent); }
+  .track { height: 30px; border-radius: 15px; background: var(--panel2); overflow: hidden; margin: 22px 0 34px; }
+  .fill { height: 100%; border-radius: 15px; }
+  .left .fill { background: var(--warn); } .right .fill { background: var(--ok); }
+  .value { font-size: 58px; font-weight: 800; line-height: 1.15; }
+  .item { font-size: 32px; line-height: 1.4; color: var(--muted); margin-top: 18px; }
+  .item.on { color: var(--text); }
+</style></head>
+<body><canvas id="c" width="180" height="320"></canvas><canvas id="f" width="180" height="320"></canvas>
+<script>
+const BACK = document.getElementById("c").getContext("2d"), FRONT = document.getElementById("f").getContext("2d");
+let cx = BACK;
+</script>
+<!--INCLUDE:_world.js-->
+<!--INCLUDE:_world_object.js-->
+<div class="stage" id="obj">
+  <div class="base"></div>
+  <div class="board">
+    <div class="title" id="title"></div>
+    <div class="cols">
+      <div class="col left"><div class="label" id="ll"></div><div class="track"><div class="fill" id="lf"></div></div><div class="value" id="lv"></div><div id="li"></div></div>
+      <div class="col right" id="rc"><div class="label" id="rl"></div><div class="track"><div class="fill" id="rf"></div></div><div class="value" id="rv"></div><div id="ri"></div></div>
+    </div>
+  </div>
+</div>
+<script>
+// PARAMS: title, left:{label,value,items[],bar}, right:{label,value,items[],bar}  (bar = 0..1 length)
+const P = PARAMS;
+const OBJECTS = [{ x0: 6, x1: 174, top: 38 }], GROUND = 219;
+$("#title").textContent = P.title || "";
+$("#ll").textContent = P.left.label; $("#rl").textContent = P.right.label;
+$("#lv").textContent = P.left.value; $("#rv").textContent = P.right.value;
+function items(el, arr, p) {
+  el.innerHTML = (arr || []).map((s, i) => `<div class="item ${p * arr.length > i ? "on" : ""}" style="opacity:${clamp(p * arr.length - i)}">${esc(s)}</div>`).join("");
+}
+window.renderAt = (t) => {
+  worldObjects(t, OBJECTS, GROUND);                 // 0–16%: the board rises out of the grass
+  const lp = easeInOut(span(t, 0.18, 0.55)), rp = easeOut(span(t, 0.4, 0.62));
+  $("#lf").style.width = `${100 * (P.left.bar ?? 1) * lp}%`;
+  $("#rf").style.width = `${100 * (P.right.bar ?? 0.2) * rp}%`;
+  $("#lv").style.opacity = span(t, 0.25, 0.38); $("#rv").style.opacity = span(t, 0.48, 0.62);
+  items($("#li"), P.left.items, span(t, 0.28, 0.55));
+  items($("#ri"), P.right.items, span(t, 0.58, 0.85));
+  $("#rc").style.borderColor = span(t, 0.48, 0.6) > 0.5 ? "var(--ok)" : "var(--accent)";
+};
+window.renderAt(0);
+</script></body></html>

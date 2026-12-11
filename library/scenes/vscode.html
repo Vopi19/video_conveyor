@@ -1,0 +1,147 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><!--BASE-->
+<style>
+  /* An editor in the familiar VS Code layout, drawn in the theme's colours. No logos. */
+  #c, #f { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; image-rendering: pixelated; }
+  #f { z-index: 3; pointer-events: none; }
+  .stage { z-index: 2; }
+  /* the window stands in the field like a real screen: a base bezel below the status bar takes
+     the grass, so the grass never covers the interface */
+  .win { position: absolute; left: 36px; top: 196px; width: 1008px; height: 1030px; overflow: hidden;
+         background: var(--bg); border: 3px solid var(--line); border-radius: 14px 14px 0 0; }
+  .base { position: absolute; left: 36px; top: 1226px; width: 1008px; height: 90px; background: var(--panel);
+          border: 3px solid var(--line); border-top: none; }
+  .title { height: 58px; background: var(--panel); display: flex; align-items: center; padding: 0 20px; gap: 22px;
+           font-size: 24px; color: var(--muted); border-bottom: 2px solid var(--line); }
+  .title .glyph { color: var(--accent); font: 700 28px var(--mono); }
+  .title .name { margin-left: auto; margin-right: auto; color: var(--text); }
+  .body { position: absolute; top: 60px; bottom: 46px; left: 0; right: 0; display: flex; }
+  .act { width: 76px; background: var(--panel); border-right: 2px solid var(--line); padding-top: 18px; }
+  .ico { width: 36px; height: 36px; margin: 0 auto 30px; border: 4px solid var(--muted); border-radius: 6px; position: relative; }
+  .ico.on { border-color: var(--text); }
+  .ico.on::before { content: ""; position: absolute; left: -24px; top: -6px; width: 5px; height: 40px; background: var(--accent); }
+  .ico.round { border-radius: 50%; } .ico.branch { border-radius: 0 50% 50% 50%; }
+  .main { flex: 1; position: relative; }
+  .tabs { height: 58px; background: var(--panel); display: flex; border-bottom: 2px solid var(--line); }
+  .tab { padding: 0 26px; display: flex; align-items: center; font-size: 25px; color: var(--muted); border-right: 2px solid var(--line); }
+  .tab.on { background: var(--bg); color: var(--text); box-shadow: inset 0 4px 0 var(--accent); }
+  .crumbs { height: 42px; display: flex; align-items: center; padding-left: 22px; font-size: 22px; color: var(--muted); }
+  .editor { position: absolute; top: 104px; left: 0; right: 70px; bottom: 0; font: 29px/48px var(--mono); }
+  .row { display: flex; height: 48px; }
+  .row .code { white-space: pre; }   /* one flex item per line: spaces between coloured tokens survive */
+  .ln { width: 66px; text-align: right; padding-right: 22px; color: var(--code-comment); flex: none; }
+  .row.add { background: var(--diff-add); }
+  .row.add .ln { box-shadow: inset -5px 0 0 var(--ok); }
+  .kw { color: var(--code-kw); } .str { color: var(--code-str); } .fn { color: var(--code-fn); } .cm { color: var(--code-comment); }
+  .mini { position: absolute; right: 0; top: 104px; width: 64px; bottom: 0; border-left: 2px solid var(--line); padding: 14px 10px; }
+  .mini div { height: 5px; margin-bottom: 5px; background: var(--muted); opacity: .45; }
+  .chat { position: absolute; left: 76px; right: 96px; top: 116px; background: var(--panel); border: 3px solid var(--accent);
+          border-radius: 10px; padding: 18px 22px; font-size: 27px; }
+  .chat .q { min-height: 38px; }
+  .chat .spark { color: var(--accent); margin-right: 12px; }
+  .chat .state { margin-top: 12px; font-size: 22px; color: var(--muted); height: 30px; }
+  .chat .btns { margin-top: 14px; display: flex; gap: 16px; height: 50px; }
+  .btn { padding: 8px 22px; border-radius: 6px; font-size: 23px; background: var(--panel2); color: var(--text); border: 2px solid var(--line); }
+  .btn.primary { background: var(--accent); color: var(--bg); border-color: var(--accent); font-weight: 700; }
+  .btn.pressed { background: var(--text); border-color: var(--text); }
+  .caret { display: inline-block; width: 3px; height: 30px; background: var(--text); vertical-align: -5px; margin-left: 2px; }
+  .status { position: absolute; left: 0; right: 0; bottom: 0; height: 46px; background: var(--accent); color: var(--bg);
+            display: flex; align-items: center; gap: 30px; padding: 0 20px; font-size: 22px; font-weight: 600; }
+  .br { display: inline-block; width: 14px; height: 20px; border: 3px solid var(--bg); border-radius: 50%;
+        margin-right: 10px; vertical-align: -3px; }
+  .status .right { margin-left: auto; display: flex; gap: 30px; }
+  .toast { position: absolute; right: 30px; bottom: 74px; padding: 20px 26px; background: var(--panel); border: 3px solid var(--ok);
+           border-radius: 10px; font-size: 27px; color: var(--text); white-space: nowrap; }
+  .toast b { color: var(--ok); margin-right: 10px; }
+</style></head>
+<body><canvas id="c" width="180" height="320"></canvas><canvas id="f" width="180" height="320"></canvas>
+<script>
+const BACK = document.getElementById("c").getContext("2d"), FRONT = document.getElementById("f").getContext("2d");
+let cx = BACK;   // the world draws into whichever layer `cx` points at
+</script>
+<!--INCLUDE:_world.js-->
+<!--INCLUDE:_world_object.js-->
+<div class="stage" id="obj">
+  <div class="base"></div>
+  <div class="win">
+    <div class="title"><span class="glyph">{ }</span><span>File</span><span>Edit</span><span>View</span><span class="name" id="title"></span></div>
+    <div class="body">
+      <div class="act"><div class="ico on"></div><div class="ico round"></div><div class="ico branch"></div><div class="ico"></div></div>
+      <div class="main">
+        <div class="tabs"><div class="tab on" id="tab"></div><div class="tab" id="tab2"></div></div>
+        <div class="crumbs" id="crumbs"></div>
+        <div class="editor" id="editor"></div>
+        <div class="mini" id="mini"></div>
+        <div class="chat" id="chat"><div class="q" id="q"></div><div class="state" id="state"></div>
+          <div class="btns" id="btns"><span class="btn primary" id="accept"></span><span class="btn" id="discard"></span></div></div>
+        <div class="toast" id="toast"></div>
+      </div>
+    </div>
+    <div class="status"><span id="branch"></span><span id="ai"></span><span class="right"><span id="pos"></span><span id="lang"></span></span></div>
+  </div>
+</div>
+<script>
+// PARAMS: file, project, other_tab, crumbs, lang, prompt, lines[], toast, accept, discard
+const P = PARAMS;
+const file = P.file || "app.py";
+$("#title").textContent = `${file} — ${P.project || "project"}`;
+$("#tab").textContent = file; $("#tab2").textContent = P.other_tab || "tests.py";
+$("#crumbs").textContent = P.crumbs || `src › ${file}`;
+$("#branch").innerHTML = '<span class="br"></span>main'; $("#lang").textContent = P.lang || "Python";
+$("#accept").textContent = P.accept || "Прийняти"; $("#discard").textContent = P.discard || "Відхилити";
+const lines = P.lines || [];
+$("#mini").innerHTML = lines.map((l) => `<div style="width:${8 + Math.min(40, l.trim().length)}px;margin-left:${(l.length - l.trimStart().length) * 1.5}px"></div>`).join("");
+const TOKEN = /(#.*$|\/\/.*$)|("[^"]*"?|'[^']*'?)|\b(def|return|import|from|class|if|not|for|in|async|await|const|let|function|export|raise)\b|\b([A-Za-z_]\w*)(?=\()/g;
+function paint(line) {
+  let out = "", last = 0, m;
+  TOKEN.lastIndex = 0;
+  while ((m = TOKEN.exec(line))) {
+    out += esc(line.slice(last, m.index));
+    out += `<span class="${m[1] ? "cm" : m[2] ? "str" : m[3] ? "kw" : "fn"}">${esc(m[0])}</span>`;
+    last = TOKEN.lastIndex;
+    if (m[0].length === 0) TOKEN.lastIndex++;
+  }
+  return out + esc(line.slice(last));
+}
+// The editor stands in the presenter's world (see _world_object.js).
+const OBJECTS = [{ x0: 6, x1: 174, top: 32 }], GROUND = 219;
+window.renderAt = (t) => {
+  worldObjects(t, OBJECTS, GROUND);   // 0–16%: rises out of the grass
+  // 4–30%: the request types itself into the inline AI chat
+  const qp = span(t, 0.16, 0.36);
+  const shown = P.prompt.slice(0, Math.round(P.prompt.length * qp));
+  const blink = qp < 1 || Math.floor(t * 2) % 2 === 0;
+  $("#q").innerHTML = `<span class="spark">✦</span>${esc(shown)}${qp < 1 && blink ? '<span class="caret"></span>' : ""}`;
+  // 30–40%: generating
+  const gen = t / DURATION >= 0.36 && t / DURATION < 0.44;
+  const dots = ".".repeat(1 + (Math.floor(t * 6) % 3));
+  // 38–80%: lines arrive, highlighted as additions until accepted
+  const cp = span(t, 0.44, 0.8) * lines.length;
+  const accepted = t / DURATION >= 0.86;
+  const top = 5;   // code starts below the chat widget
+  let html = "";
+  for (let i = 0; i < top; i++) html += `<div class="row"><span class="ln"></span></div>`;
+  let lastShown = 0;
+  lines.forEach((ln, i) => {
+    const p = clamp(cp - i);
+    if (p <= 0) return;
+    lastShown = i + 1;
+    html += `<div class="row ${accepted ? "" : "add"}"><span class="ln">${i + 1}</span><span class="code">${paint(ln.slice(0, Math.round(ln.length * p)))}</span></div>`;
+  });
+  $("#editor").innerHTML = html;
+  const done = cp >= lines.length;
+  $("#state").textContent = gen ? `Генерую${dots}` : done && !accepted ? `${lines.length} рядків додано` : accepted ? "Прийнято" : "";
+  $("#btns").style.opacity = done ? 1 : 0;
+  const press = t / DURATION >= 0.82 && !accepted;
+  $("#accept").className = "btn primary" + (press ? " pressed" : "");
+  $("#chat").style.opacity = accepted ? clamp(1 - span(t, 0.86, 0.9)) : 1;
+  $("#pos").textContent = `Ln ${Math.max(1, lastShown)}, Col 1`;
+  $("#ai").textContent = gen ? `✦ AI ${dots}` : "✦ AI";
+  // 88%+: notification pops (no motion except its own entrance)
+  const tp = easeBack(span(t, 0.88, 0.96));
+  const toast = $("#toast");
+  toast.innerHTML = P.toast ? `<b>✓</b>${esc(P.toast)}` : "";
+  toast.style.opacity = P.toast ? clamp(tp * 1.4) : 0;
+  toast.style.transform = `translateY(${lerp(30, 0, clamp(tp))}px)`;
+};
+window.renderAt(0);
+</script></body></html>

@@ -1,0 +1,55 @@
+# Бриф: рекламний ролик ~15 с. Головний герой розповідає про переваги розробки з нейромережами.
+# Мета: перехід на сторінку в TikTok, де в профілі посилання на повний курс.
+id: ai-dev-course
+title: Розробка з нейромережами — курс
+goal: перехід у профіль TikTok → посилання на повний курс
+hero: default            # ключ аватара з config.yaml → heygen.avatars
+theme: rain-pixel        # library/themes/rain-pixel.yaml: палітра, піксель, ведучий — піксельний персонаж
+hold_sec: 1.5            # затримка на останній сцені (кнопка) після голосу
+facts: []                # цифри, які можна казати й показувати. У брифі цифр немає — у ролику теж
+
+scenes:
+  - kind: host
+    text: Досі пишеш весь код руками?
+
+  - kind: screen
+    text: Описуєш задачу словами — нейромережа пише код.
+    visual:
+      template: vscode
+      params:
+        file: signup.py
+        project: course
+        crumbs: src › auth › signup.py
+        prompt: Зроби реєстрацію з перевіркою email
+        lines:
+          - "def register(email, password):"
+          - "    if not valid_email(email):"
+          - "        raise ValueError(\"Невірний email\")"
+          - "    user = User.create(email, password)"
+          - "    send_welcome(user)"
+          - "    return user"
+        toast: Тести пройдено
+
+  - kind: screen
+    text: Те, що займало години, тепер за хвилини.
+    visual:
+      template: versus
+      params:
+        title: Шаблонний код
+        left: {label: Вручну, value: години, items: [пишеш, гуглиш, дебажиш], bar: 1.0}
+        right: {label: З AI, value: хвилини, items: [описав задачу, перевірив, готово], bar: 0.18}
+
+  - kind: host
+    text: Я навчу працювати з нейромережами правильно.
+
+  - kind: screen
+    text: Повний курс — посилання в профілі.
+    visual:
+      template: cta_profile
+      params:
+        name: AI-розробка
+        handle: "@твій_нік"        # заміни на справжній нік
+        initials: AI
+        bio: Вчу писати код з нейромережами без хаосу
+        button: Повний курс →
+        link: посилання в профілі

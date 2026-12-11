@@ -8,3 +8,4 @@ runs/
 *.mp3
 *.wav
 !products/*/clips/.gitkeep
+.claude/skills/

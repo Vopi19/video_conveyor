@@ -29,6 +29,13 @@ def library(name: str) -> Any:
     return load_yaml(LIBRARY / f"{name}.yaml")
 
 
+def load_theme(name: str | None) -> dict:
+    """library/themes/<name>.yaml — palette, colour roles, caption colours, style switches."""
+    theme = load_yaml(LIBRARY / "themes" / f"{name or 'default'}.yaml")
+    theme["name"] = name or "default"
+    return theme
+
+
 def write_json(path: Path, data: Any) -> None:
     """Write via a temp file + rename so a crash never leaves half a JSON on disk."""
     path = Path(path)

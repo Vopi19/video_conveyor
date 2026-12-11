@@ -26,13 +26,34 @@ def scripts_md(product: dict, variants: list[dict], est: dict) -> str:
     return "\n".join(out)
 
 
+def storyboard_md(sb: dict, variant: dict, est: dict) -> str:
+    lint = variant["lint"]
+    status = "✅" if lint["ok"] else "⚠️ " + "; ".join(lint["issues"])
+    out = [f"# Раскадровка: {sb.get('title', sb['id'])}", "",
+           f"Мета: {sb.get('goal', '—')}", f"~{lint['est_duration_sec']} с, {lint['words']} слів · {status}",
+           f"Кошторис платного рендеру: ${est['total_usd']}", ""]
+    for i, sc in enumerate(sb["scenes"], 1):
+        vis = (sc.get("visual") or {}).get("template", "")
+        out.append(f"{i}. **{sc['kind']}**{f' · `{vis}`' if vis else ''}: {sc['text']}")
+    return "\n".join(out) + "\n"
+
+
+def _mode_title(results: dict) -> str:
+    modes = {r.get("mode") for r in results.values()}
+    if "paid" in modes:
+        return "платний"
+    if "local" in modes:
+        return "локальний ($0: голос Piper, заглушка ведучого)"
+    return "превʼю ($0: тиха доріжка, заглушка аватара)"
+
+
 def write(run_dir: Path, product: dict, plan: dict, results: dict, spent: float) -> None:
     variants = plan["variants"]
     done = [r for r in results.values() if r.get("qa", {}).get("ok")]
     paid = any(r.get("mode") == "paid" for r in results.values())
     secs = [r["seconds"] for r in results.values() if "seconds" in r]
     lines = [f"# Звіт прогону: {product['product']}", "",
-             f"- Режим: **{'платний' if paid else 'превʼю ($0: тиха доріжка, заглушка аватара)'}**",
+             f"- Режим: **{_mode_title(results)}**",
              f"- Готово і пройшло QA: **{len(done)} / {len(variants)}**",
              f"- Витрачено: **${spent:.2f}**, кошторис ${plan['estimate']['total_usd']}"
              + (f", ≈ **${spent / len(done):.3f} за креатив**" if done and paid else ""),

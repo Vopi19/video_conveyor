@@ -1,0 +1,69 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><!--BASE-->
+<style>
+  .win { position: absolute; left: 60px; top: 230px; width: 960px; height: 980px; overflow: hidden; }
+  .bar { height: 64px; border-bottom: 2px solid var(--line); display: flex; align-items: center; padding: 0 28px; gap: 12px; }
+  .dot { width: 16px; height: 16px; border-radius: 50%; background: var(--line); }
+  .fname { margin-left: 18px; color: var(--muted); font: 26px var(--mono); }
+  .prompt { margin: 28px; padding: 22px 26px; border-radius: 20px; background: var(--panel2);
+            border: 2px solid var(--accent); font-size: 32px; line-height: 1.35; min-height: 130px; }
+  .prompt b { color: var(--accent); font-weight: 600; margin-right: 10px; }
+  .caret { display: inline-block; width: 3px; height: 34px; background: var(--text); vertical-align: -6px; margin-left: 2px; }
+  .code { margin: 8px 28px; font: 27px/1.6 var(--mono); white-space: pre; }
+  .ln { color: #4b5563; display: inline-block; width: 52px; }
+  .kw { color: #ff7b72; } .str { color: #a5d6ff; } .fn { color: #d2a8ff; } .cm { color: var(--muted); }
+  .badge { position: absolute; left: 50%; top: 1120px; transform-origin: center; padding: 22px 40px;
+           border-radius: 999px; background: var(--ok); color: #04210d; font-size: 36px; font-weight: 700; white-space: nowrap; }
+</style></head>
+<body><div class="stage">
+  <div class="win card">
+    <div class="bar"><span class="dot"></span><span class="dot"></span><span class="dot"></span><span class="fname" id="fname"></span></div>
+    <div class="prompt" id="prompt"></div>
+    <div class="code" id="code"></div>
+  </div>
+  <div class="badge" id="badge"></div>
+</div>
+<script>
+// PARAMS: prompt, lines[], badge, file
+const P = PARAMS;
+$("#fname").textContent = P.file || "app.py";
+// One pass over the raw text: each token is escaped and wrapped once, so highlighting can
+// never match inside markup it has already produced.
+const TOKEN = /(#.*$|\/\/.*$)|("[^"]*"?|'[^']*'?)|\b(def|return|import|from|class|if|not|for|in|async|await|const|let|function|export|raise)\b|\b([A-Za-z_]\w*)(?=\()/g;
+function paint(line) {
+  let out = "", last = 0, m;
+  TOKEN.lastIndex = 0;
+  while ((m = TOKEN.exec(line))) {
+    out += esc(line.slice(last, m.index));
+    const cls = m[1] ? "cm" : m[2] ? "str" : m[3] ? "kw" : "fn";
+    out += `<span class="${cls}">${esc(m[0])}</span>`;
+    last = TOKEN.lastIndex;
+    if (m[0].length === 0) TOKEN.lastIndex++;
+  }
+  return out + esc(line.slice(last));
+}
+window.renderAt = (t) => {
+  camera(t);
+  // 0–28%: the prompt types itself
+  const pp = span(t, 0.0, 0.28);
+  const shown = P.prompt.slice(0, Math.round(P.prompt.length * pp));
+  const blink = pp < 1 || Math.floor(t * 2) % 2 === 0;
+  $("#prompt").innerHTML = `<b>AI&nbsp;›</b>${esc(shown)}${blink ? '<span class="caret"></span>' : ""}`;
+  // 32–82%: code arrives line by line, each line typed fast
+  const lines = P.lines || [];
+  const cp = span(t, 0.32, 0.82) * lines.length;
+  let html = "";
+  lines.forEach((ln, i) => {
+    const p = clamp(cp - i);
+    if (p <= 0) return;
+    html += `<div><span class="ln">${i + 1}</span>${paint(ln.slice(0, Math.round(ln.length * p)))}</div>`;
+  });
+  $("#code").innerHTML = html;
+  // 84%+: success badge pops
+  const b = easeBack(span(t, 0.84, 0.95));
+  const badge = $("#badge");
+  badge.textContent = P.badge || "";
+  badge.style.opacity = P.badge ? clamp(b * 1.5) : 0;
+  badge.style.transform = `translateX(-50%) scale(${0.6 + 0.4 * b})`;
+};
+window.renderAt(0);
+</script></body></html>

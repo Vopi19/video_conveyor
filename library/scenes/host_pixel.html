@@ -1,0 +1,86 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><!--BASE-->
+<style>
+  canvas { position: absolute; left: 0; top: 0; width: 1080px; height: 1920px; image-rendering: pixelated; }
+</style></head>
+<body><canvas id="c" width="180" height="320"></canvas>
+<script>
+// Pixel presenter in the rain (the world itself lives in _world.js). Grid 180×320, ×6 = 1080×1920.
+// PARAMS: loud[] (voice loudness per frame, 0..1).
+// The figure "speaks" with its eyes: their glow follows the voice; it blinks now and then.
+const P = PARAMS, cv = document.getElementById("c"), cx = cv.getContext("2d");
+</script>
+<!--INCLUDE:_world.js-->
+<script>
+function figure(t, frame) {
+  const bob = Math.floor(t * 1.1) % 2;          // breathing: a deliberate 1-pixel step
+  const y0 = -bob;
+  // soft contact shadow on the grass
+  cx.save(); cx.translate(89, FEET); cx.scale(2.2, 0.45); glow(cx, 0, 0, 12, C.ink, 0.55); cx.restore();
+  // umbrella dome
+  const ux = 89, uy = 73 + y0;
+  for (let y = 0; y < 15; y++) {
+    const half = Math.round(28 * Math.sqrt(1 - ((15 - y) / 15.5) ** 2));
+    rect(ux - half, uy + y, half * 2, 1, C.ink);
+  }
+  for (let i = -3; i <= 3; i++) rect(ux + i * 8, uy + 14, 2, 2, C.ink);              // scalloped rim
+  for (let y = 2; y < 14; y++) { px(ux - y, uy + y, C.rib); px(ux + y, uy + y, C.rib); }
+  rect(ux, uy - 4, 1, 4, C.ink);                                                      // tip
+  rect(ux + 7, uy + 15, 1, 36, C.ink);                                                // shaft
+  // head
+  const hx = 83, hy = 91 + y0;
+  rect(hx + 1, hy, 11, 16, C.ink); rect(hx, hy + 2, 13, 12, C.ink);
+  // eyes: glow with the voice, blink every few seconds
+  const loud = (P.loud && P.loud[Math.min(frame, P.loud.length - 1)]) || 0;
+  if ((t % 3.4) >= 0.12) {
+    const c = loud > 0.65 ? C.eye_high : loud > 0.3 ? C.eye_mid : C.eye_low;
+    rect(hx + 3, hy + 7, 2, 1, c); rect(hx + 8, hy + 7, 2, 1, c);
+    if (loud > 0.65) { px(hx + 2, hy + 7, C.eye_glow); px(hx + 10, hy + 7, C.eye_glow); }
+  }
+  // long coat
+  for (let y = 0; y < 76; y++) {
+    const half = Math.round(10 + y * 0.06);
+    const sway = (y > 60 && Math.floor(t * 2) % 2) ? 1 : 0;
+    rect(89 - half + sway, hy + 16 + y, half * 2, 1, C.ink);
+  }
+  rect(80, hy + 20, 1, 60, C.coat_rim);                                               // light from the small screen
+  // warm rim light from the lamp on the right edge of the coat and the umbrella
+  for (let y = 4; y < 76; y += 1) if (hash(y * 3) > 0.35) px(89 + Math.round(10 + y * 0.06) - 1, hy + 16 + y, mix(C.ink, C.lamp, 0.35));
+  for (let y = 6; y < 15; y++) px(ux + Math.round(28 * Math.sqrt(1 - ((15 - y) / 15.5) ** 2)) - 1, uy + y, mix(C.ink, C.lamp, 0.4));
+  // collar V and scarf
+  for (let i = 0; i < 6; i++) { px(85 + i * 0.7, hy + 17 + i, C.collar); px(93 - i * 0.7, hy + 17 + i, C.collar); }
+  rect(83, hy + 15, 13, 3, C.scarf); rect(83, hy + 15, 13, 1, C.scarf_light);
+  const wind = Math.floor(t * 1.7) % 2;
+  for (let y = 0; y < 18; y++) rect(93 + (y > 9 ? wind : 0), hy + 18 + y, 2, 1, y % 5 === 0 ? C.scarf_light : C.scarf);
+  // arm to the umbrella, hand
+  rect(97, hy + 18, 3, 16, C.ink); rect(95, hy + 33, 3, 3, C.hand);
+  // other arm holds a small glowing screen, which lights the coat a little
+  rect(78, hy + 20, 3, 28, C.ink);
+  glow(cx, 75, hy + 49, 9, C.screen, 0.35);
+  rect(71, hy + 46, 9, 6, C.ink); rect(72, hy + 47, 7, 4, C.screen);
+  const flick = Math.floor(t * 6) % 3;
+  for (let i = 0; i < 3; i++) rect(73, hy + 48 + i, 2 + ((i + flick) % 3) * 2, 1, C.screen_light);
+  // legs and pointed shoes
+  const legTop = hy + 16 + 76;
+  rect(84, legTop, 2, FEET - legTop - 2, C.ink); rect(93, legTop, 2, FEET - legTop - 2, C.ink);
+  rect(80, FEET - 2, 7, 2, C.ink); px(79, FEET - 1, C.ink);
+  rect(92, FEET - 2, 7, 2, C.ink); px(99, FEET - 1, C.ink);
+}
+
+function umbrellaSplashes(t) {                                  // drops bouncing off the umbrella
+  for (let i = 0; i < 4; i++) {
+    const ph = (t * 3 + i * 0.25) % 1;
+    if (ph < 0.3) px(64 + Math.floor(hash(i + Math.floor(t * 3 + i * 0.25) * 9) * 50), 71 - ph * 6, C.fog);
+  }
+}
+
+window.renderAt = (t) => {
+  if (!BG) { BG = paintBackground(); FG = paintForeground(); }
+  cx.drawImage(BG, 0, 0);
+  figure(t, Math.round(t * 30));
+  cx.drawImage(FG, 0, 0);
+  atmosphere(t);
+  rain(t, (x, y) => x > 60 && x < 119 && y > 71 && y < FEET);   // dry under the umbrella
+  umbrellaSplashes(t);
+};
+window.renderAt(0);
+</script></body></html>
